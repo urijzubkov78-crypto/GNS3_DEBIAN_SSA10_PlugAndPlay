@@ -73,7 +73,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            bash ca-certificates coreutils findutils gawk git grep passwd python3 sed shellcheck util-linux
+            bash ca-certificates coreutils findutils gawk git grep passwd python3 sed shellcheck unzip util-linux
       - uses: actions/checkout@v4
       - name: Check package availability
         run: bash tests/check_debian_packages.sh

@@ -109,7 +109,8 @@ apt_install() {
 }
 
 log "Debian ${VERSION_ID} ${VERSION_CODENAME}; profile=${profile}; wireshark=${install_wireshark}; virt_tools=${install_virt_tools}; extra_tools=${install_extra_tools}."
-sudo -v
+# sudo -v can prompt even when commands are allowed without a password.
+sudo true || die 'Не удалось выполнить команду через sudo. Проверьте права пользователя и повторите запуск из терминала.'
 
 log 'Обновляю индекс APT и проверяю обязательные пакеты.'
 sudo apt-get -o APT::Update::Error-Mode=any update \

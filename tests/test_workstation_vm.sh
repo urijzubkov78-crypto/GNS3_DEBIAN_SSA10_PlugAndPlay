@@ -33,7 +33,14 @@ sudo qemu-system-x86_64 -enable-kvm -cpu host -smp 8 -m 16G \
   -drive file=seed.iso,format=raw,media=cdrom,readonly=on \
   -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
   -display none -serial file:console.log -monitor none -daemonize -pidfile vm.pid
-trap 'sudo kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+cleanup_vm() {
+  local pid
+  pid="$(sudo cat vm.pid)" || return 0
+  if [[ "${pid}" =~ ^[1-9][0-9]+$ ]]; then
+    sudo kill "${pid}" 2>/dev/null || true
+  fi
+}
+trap cleanup_vm EXIT
 ssh_options=(-i key -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=known_hosts)
 guest() { ssh "${ssh_options[@]}" -p 2222 student@127.0.0.1 "$@"; }
 for ((attempt=0; attempt<90; attempt++)); do
