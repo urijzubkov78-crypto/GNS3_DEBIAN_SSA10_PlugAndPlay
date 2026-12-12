@@ -1,0 +1,88 @@
+name: Debian installer checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workstation:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - release: bookworm
+            version: '12'
+          - release: trixie
+            version: '13'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install VM test tools on the disposable runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+      - name: Install twice in a clean Debian VM and verify as the desktop user
+        run: bash tests/test_workstation_vm.sh "${{ matrix.release }}" "${{ matrix.version }}"
+
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Shell and appliance tests
+        run: bash scripts/selftest.sh
+      - name: Python regression tests
+        run: python3 -m unittest discover -s tests -v
+
+  gns3-registration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install supported GNS3 controller
+        run: python3 -m pip install gns3-server==2.2.61
+      - name: Register templates, restart controller and verify persistence
+        env:
+          GNS3_INTEGRATION_REQUIRED: '1'
+        run: python3 -m unittest discover -s tests -p test_gns3_registration.py -v
+
+  debian-packages:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [bookworm, trixie]
+    container:
+      image: debian:${{ matrix.release }}
+    steps:
+      - name: Install test tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bash ca-certificates coreutils findutils gawk git grep passwd python3 sed shellcheck util-linux
+      - uses: actions/checkout@v4
+      - name: Check package availability
+        run: bash tests/check_debian_packages.sh
+      - name: Exercise one-command bootstrap as a desktop user
+        run: |
+          useradd --create-home --shell /bin/bash gns3ci
+          chown -R gns3ci:gns3ci "$GITHUB_WORKSPACE"
+          runuser -u gns3ci -- env HOME=/home/gns3ci bash tests/test_bootstrap_debian.sh
+      - name: Check Bash syntax and shell behavior
+        run: bash scripts/selftest.sh
+      - name: Run Python tests
+        run: python3 -m unittest discover -s tests -v
