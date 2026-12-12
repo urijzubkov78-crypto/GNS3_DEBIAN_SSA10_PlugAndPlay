@@ -39,8 +39,8 @@ main() {
   printf '[INFO] Загрузка полного комплекта с образами (около 160 МБ).\n' | tee -a "${bootstrap_log}"
   if ! command -v git >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
     command -v sudo >/dev/null 2>&1 || { printf '[FAIL] Нужен sudo.\n' >&2; return 1; }
-    sudo apt-get update 2>&1 | tee -a "${bootstrap_log}"
-    sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y git python3 2>&1 | tee -a "${bootstrap_log}"
+    sudo apt-get -o Acquire::Retries=5 update 2>&1 | tee -a "${bootstrap_log}"
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y git python3 2>&1 | tee -a "${bootstrap_log}"
   fi
   if [[ -d "${install_dir}/.git" ]]; then
     [[ "$(git -C "${install_dir}" remote get-url origin)" == "${repo_url}" ]] \

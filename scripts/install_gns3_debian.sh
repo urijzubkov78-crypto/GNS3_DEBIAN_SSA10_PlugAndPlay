@@ -105,7 +105,7 @@ workstation_user="$(id -un)"
 readonly workstation_user
 
 apt_install() {
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends "$@"
 }
 
 log "Debian ${VERSION_ID} ${VERSION_CODENAME}; profile=${profile}; wireshark=${install_wireshark}; virt_tools=${install_virt_tools}; extra_tools=${install_extra_tools}."
@@ -113,7 +113,7 @@ log "Debian ${VERSION_ID} ${VERSION_CODENAME}; profile=${profile}; wireshark=${i
 sudo true || die 'Не удалось выполнить команду через sudo. Проверьте права пользователя и повторите запуск из терминала.'
 
 log 'Обновляю индекс APT и проверяю обязательные пакеты.'
-sudo apt-get -o APT::Update::Error-Mode=any update \
+sudo apt-get -o Acquire::Retries=5 -o APT::Update::Error-Mode=any update \
   || die 'Не удалось обновить индекс APT. Проверьте сеть и источники пакетов Debian, затем повторите установку.'
 # shellcheck source=lib/debian_packages.sh
 source "${script_dir}/lib/debian_packages.sh"
@@ -123,7 +123,7 @@ apt-get --simulate --no-install-recommends install "${required_packages[@]}" \
   || die 'APT не может установить обязательные пакеты. Названия и причина указаны выше в журнале.'
 if ((full_update)); then
   log 'Обновляю установленные пакеты Debian.'
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get upgrade -y
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 upgrade -y
 fi
 
 log 'Устанавливаю обязательные пакеты выбранного профиля.'
