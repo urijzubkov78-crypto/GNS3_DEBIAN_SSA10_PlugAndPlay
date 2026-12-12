@@ -2,6 +2,7 @@
 import copy
 import importlib.util
 from pathlib import Path
+import socket
 import sys
 import unittest
 
@@ -47,6 +48,26 @@ class MemoryApi:
             self.templates[identifier].update(copy.deepcopy(data))
             return copy.deepcopy(self.templates[identifier])
         raise AssertionError(method)
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "Linux TCP port reuse")
+class ServerPortTests(unittest.TestCase):
+    def test_listener_blocks_probe_but_closed_connections_do_not(self):
+        with socket.socket() as listener:
+            listener.settimeout(3)
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            address = listener.getsockname()
+            with self.assertRaises(module.RegistrationError):
+                module.check_server_port(*address)
+            with socket.create_connection(address, timeout=3) as client:
+                connection, _ = listener.accept()
+                with connection:
+                    # Close the server side first to leave it in TIME_WAIT.
+                    connection.shutdown(socket.SHUT_WR)
+                    self.assertEqual(client.recv(1), b"")
+        module.check_server_port(*address)
 
 
 class RegistrationTests(unittest.TestCase):

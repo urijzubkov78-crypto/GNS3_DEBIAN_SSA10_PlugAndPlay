@@ -78,6 +78,19 @@ def validate_version(api):
         raise RegistrationError(f"Для автоматической регистрации требуется GNS3 Server {expected}.")
 
 
+def check_server_port(host, port):
+    """Allow a quick GNS3 restart, never share a listening socket."""
+    family = socket.AF_INET6 if host == "::1" else socket.AF_INET
+    with socket.socket(family) as probe:
+        # Match the Linux controller's bind behavior after a TCP close (TIME_WAIT).
+        if sys.platform.startswith("linux"):
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((host, port))
+        except OSError:
+            raise RegistrationError("Порт GNS3 занят, но API недоступно; второй сервер не запущен.") from None
+
+
 @contextmanager
 def local_server(api, config_path):
     """Reuse a live controller; otherwise start and stop only our own process."""
@@ -98,13 +111,7 @@ def local_server(api, config_path):
             executable = str(candidate)
     if executable is None:
         raise RegistrationError("gns3server не найден. Сначала установите программные компоненты.")
-    # Refuse to start a second controller when the target port is in use.
-    family = socket.AF_INET6 if api.host == "::1" else socket.AF_INET
-    with socket.socket(family) as probe:
-        try:
-            probe.bind((api.host, api.port))
-        except OSError:
-            raise RegistrationError("Порт GNS3 занят, но API недоступно; второй сервер не запущен.") from None
+    check_server_port(api.host, api.port)
 
     process = None
     with tempfile.TemporaryFile() as output:
