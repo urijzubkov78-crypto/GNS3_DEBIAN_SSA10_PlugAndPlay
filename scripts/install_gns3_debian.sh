@@ -192,7 +192,26 @@ log "Устанавливаю GNS3 GUI и Server ${GNS3_VERSION} в окруже
   --system-site-packages "gns3-gui==${GNS3_VERSION}"
 "${SYSTEM_PYTHON}" -m pipx inject --force gns3-gui "gns3-server==${GNS3_VERSION}"
 "${SYSTEM_PYTHON}" -m pipx runpip gns3-server check
-"${SYSTEM_PYTHON}" -m pipx runpip gns3-gui check
+# PyQt6 comes from Debian, so pip also sees unrelated system packages.
+# Check the GUI venv directly to distinguish a single Debian metadata issue
+# from any other pip error, without parsing pipx's wrapper diagnostics.
+gui_entry="$(readlink -f -- "$(command -v gns3)")"
+gui_python="${gui_entry%/*}/python"
+[[ -x "${gui_python}" ]] || die 'Не найден Python из окружения GNS3 GUI.'
+if gui_report="$("${gui_python}" -m pip check)"; then
+  printf '%s\n' "${gui_report}"
+else
+  gui_code=$?
+  debconf_notice='^apt-listchanges [0-9][0-9.+~-]* requires debconf, which is not installed\.$'
+  if [[ "${VERSION_ID}" == 13 && "${gui_code}" == 1 && "${gui_report}" =~ ${debconf_notice} ]] \
+      && [[ "$(dpkg-query -W -f='${Status}' debconf 2>/dev/null)" == 'install ok installed' ]] \
+      && "${gui_python}" -c 'import debconf'; then
+    log 'Debian 13: пакет debconf установлен и модуль доступен. pip не видит его метаданные для apt-listchanges.'
+  else
+    printf '%s\n' "${gui_report}" >&2
+    die 'Не пройдена проверка зависимостей GNS3 GUI. Причина указана выше.'
+  fi
+fi
 QT_QPA_PLATFORM=offscreen timeout 20 gns3 --version
 timeout 20 gns3server --version
 
