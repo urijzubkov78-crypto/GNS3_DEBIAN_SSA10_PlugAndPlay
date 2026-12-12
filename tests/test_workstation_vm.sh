@@ -29,7 +29,8 @@ EOF
 printf 'instance-id: ssa10-test\nlocal-hostname: debian-ssa10\n' > meta-data
 cloud-localds seed.iso user-data meta-data
 sudo qemu-system-x86_64 -enable-kvm -cpu host -smp 8 -m 16G \
-  -drive "file=${name},if=virtio,format=qcow2" -drive file=seed.iso,format=raw,readonly=on \
+  -drive "file=${name},if=virtio,format=qcow2" \
+  -drive file=seed.iso,format=raw,media=cdrom,readonly=on \
   -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 \
   -display none -serial file:console.log -monitor none -daemonize -pidfile vm.pid
 trap 'sudo kill "$(cat vm.pid)" 2>/dev/null || true' EXIT

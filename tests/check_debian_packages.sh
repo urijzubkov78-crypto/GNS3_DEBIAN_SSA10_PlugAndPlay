@@ -7,7 +7,7 @@ packages=("${base_packages[@]}" "${full_packages[@]}" "${virt_tool_packages[@]}"
 
 failures=0
 for package_name in "${packages[@]}"; do
-  candidate="$(LC_ALL=C apt-cache policy "${package_name}" | awk '/^[[:space:]]*Candidate:/ {print $2; exit}')"
+  candidate="$(LC_ALL=C apt-cache policy "${package_name}" | awk '/^[[:space:]]*Candidate:/ {print $2}')"
   if [[ -n "${candidate}" && "${candidate}" != '(none)' ]]; then
     printf '[OK] %s: %s\n' "${package_name}" "${candidate}"
   else
